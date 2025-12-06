@@ -1,0 +1,146 @@
+.keyboard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 30px;
+  user-select: none;
+}
+
+.keyboard-row {
+  display: flex;
+  justify-content: center;
+  margin: 5px 0;
+}
+
+.keyboard-key {
+  width: 45px;
+  height: 45px;
+  margin: 4px;
+  border-radius: 8px;
+  background-color: #f8f9fa;
+  border: 1px solid #ccc;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 600;
+  transition: all 0.15s ease;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.1);
+}
+
+.keyboard-key.active {
+  background-color: #0d6efd;
+  color: white;
+  box-shadow: 0 0 15px #0d6efd;
+  transform: scale(1.05);
+}
+
+
+
+.tutorial-container {
+  position: relative;
+  height: 100vh;
+  width: 100%;
+  background: linear-gradient(135deg, #001f3f, #003366, #004080);
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  animation: fadeIn 1.2s ease-in-out;
+}
+
+.tutorial-content {
+  position: relative;
+  z-index: 2;
+  max-width: 800px;
+  padding: 20px;
+  animation: slideUp 1s ease-out;
+}
+
+.tutorial-list {
+  list-style: none;
+  padding: 0;
+  text-align: left;
+  color: #dce6f7;
+  font-size: 1.1rem;
+  line-height: 1.8rem;
+}
+
+.tutorial-list li {
+
+  text-align: start;
+
+  direction: ltr;
+
+  unicode-bidi: plaintext;
+
+}
+
+ 
+
+/* ✨ Flying Keys Animation */
+.keyboard-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.flying-key {
+  position: absolute;
+  font-weight: bold;
+  color: rgba(255, 255, 255, 0.15);
+  font-size: 2rem;
+  animation: flyKeys 8s linear infinite;
+  animation-delay: calc(-1s * var(--i));
+}
+
+.flying-key:nth-child(1) { left: 10%; animation-delay: 0s; }
+.flying-key:nth-child(2) { left: 25%; animation-delay: 2s; }
+.flying-key:nth-child(3) { left: 40%; animation-delay: 4s; }
+.flying-key:nth-child(4) { left: 55%; animation-delay: 1s; }
+.flying-key:nth-child(5) { left: 70%; animation-delay: 3s; }
+.flying-key:nth-child(6) { left: 85%; animation-delay: 5s; }
+.flying-key:nth-child(7) { left: 90%; animation-delay: 6s; }
+.flying-key:nth-child(8) { left: 50%; animation-delay: 7s; }
+
+@keyframes flyKeys {
+  0% {
+    transform: translateY(100vh) rotate(0deg);
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(-120vh) rotate(360deg);
+    opacity: 0.1;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; } to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Start Button Hover Effect */
+.start-btn {
+  transition: all 0.3s ease-in-out;
+  border-radius: 50px;
+  font-size: 1.2rem;
+}
+.start-btn:hover {
+  background-color: #00b894 !important;
+  transform: scale(1.05);
+}
