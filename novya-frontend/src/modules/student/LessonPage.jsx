@@ -41,7 +41,7 @@ const LessonPage = () => {
   const [quizScore, setQuizScore] = useState(0);
   const [quizCompleted, setQuizCompleted] = useState(false);
   const [remainingChances, setRemainingChances] = useState(3);
- 
+
   // AI Assistant States
   const [chatMessages, setChatMessages] = useState([]);
   const [chatHistory, setChatHistory] = useState([]);
@@ -1288,4 +1288,3 @@ Study this chapter carefully to master the concepts!
   );
 };
 export default LessonPage;
-

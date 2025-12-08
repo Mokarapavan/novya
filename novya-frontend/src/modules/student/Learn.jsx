@@ -36,6 +36,8 @@ const Learn = () => {
   const [showAgenda, setShowAgenda] = useState(true);
   const [taskStatus, setTaskStatus] = useState({});
   const [learningStatus, setLearningStatus] = useState({});
+  const [pendingVoiceAction, setPendingVoiceAction] = useState(null);
+
   // Use Quiz Context for tracking activities
   const {
     trackVideoCompletion,
@@ -54,152 +56,208 @@ const Learn = () => {
   };
 
   // Voice action handler
-  const handleVoiceAction = (action) => {
-    if (action.action === 'openChapter' && action.data) {
-      const chapterNumber = action.data;
-      // Check if the chapter exists for the current subject and class
-      const currentChapters =
-        allChapters[currentClass]?.[selectedSubject] || [];
-      const chapterExists = currentChapters.some(
-        (ch) => ch.number === chapterNumber
-      );
+ const handleVoiceAction = (action) => {
 
-      if (chapterExists) {
-        setExpandedChapters((prev) => ({
-          ...prev,
-          [chapterNumber]: true,
-        }));
-
-        // Scroll to the chapter after a short delay to allow expansion
-        setTimeout(() => {
-          const chapterElement = document.querySelector(
-            `[data-chapter='${chapterNumber}']`
-          );
-          if (chapterElement) {
-            chapterElement.scrollIntoView({ behavior: 'smooth' });
-          }
-        }, 100);
-
-        // Close sidebar on mobile
-        if (isMobile) {
-          setSidebarOpen(false);
-        }
-      }
-    } else if (action.action === 'openSubject' && action.data) {
-      const subjectName = action.data;
-      // Check if the subject exists for the current class
-      const availableSubjects = Object.keys(allChapters[currentClass] || {});
-      const subjectExists = availableSubjects.includes(subjectName);
-
-      if (subjectExists) {
-        setSelectedSubject(subjectName);
-        setExpandedChapters({});
-
-        // Close sidebar on mobile
-        if (isMobile) {
-          setSidebarOpen(false);
-        }
-      }
-    } else if (action.action === 'openSubtopic' && action.data) {
-      let { chapterNumber, subtopicIndex } = action.data;
-
-      // If chapterNumber is null, find the currently expanded chapter or expand the first one
-      if (chapterNumber === null) {
-        const expandedChapterNumbers = Object.keys(expandedChapters).filter(
-          (key) => expandedChapters[key]
-        );
-        if (expandedChapterNumbers.length > 0) {
-          chapterNumber = parseInt(expandedChapterNumbers[0]);
-        } else {
-          // No expanded chapter, expand the first chapter
-          const currentChapters = allChapters[currentClass]?.[selectedSubject] || [];
-          if (currentChapters.length > 0) {
-            chapterNumber = currentChapters[0].number;
-            setExpandedChapters((prev) => ({
-              ...prev,
-              [chapterNumber]: true,
-            }));
-          }
-        }
-      }
-
-      // Check if the chapter exists for the current subject and class
-      const currentChapters =
-        allChapters[currentClass]?.[selectedSubject] || [];
-      const chapterExists = currentChapters.some(
-        (ch) => ch.number === chapterNumber
-      );
-
-      if (chapterExists) {
-        const chapter = currentChapters.find((ch) => ch.number === chapterNumber);
-        const chapterTitle = chapter.title;
-        const currentSubtopics = subtopics[currentClass]?.[selectedSubject]?.[chapterNumber] || [];
-        const subtopicName = currentSubtopics[subtopicIndex];
-
-        if (subtopicName) {
-          handleSubtopicClick(chapterNumber, subtopicIndex, chapterTitle, subtopicName);
-        } else {
-          // If subtopic not found, expand the chapter
-          setExpandedChapters((prev) => ({
-            ...prev,
-            [chapterNumber]: true,
-          }));
-        }
-
-        // Close sidebar on mobile
-        if (isMobile) {
-          setSidebarOpen(false);
-        }
-      }
-    } else if (action.action === 'listSubtopics' && action.data) {
-      const { chapterNumber } = action.data;
-
-      // Check if the chapter exists for the current subject and class
-      const currentChapters =
-        allChapters[currentClass]?.[selectedSubject] || [];
-      const chapterExists = currentChapters.some(
-        (ch) => ch.number === chapterNumber
-      );
-
-      if (chapterExists) {
-        const chapter = currentChapters.find((ch) => ch.number === chapterNumber);
-        const chapterTitle = chapter.title;
-        const currentSubtopics = subtopics[currentClass]?.[selectedSubject]?.[chapterNumber] || [];
-
-        if (currentSubtopics.length > 0) {
-          // Expand the chapter
-          setExpandedChapters((prev) => ({
-            ...prev,
-            [chapterNumber]: true,
-          }));
-
-          // Scroll to the chapter after a short delay to allow expansion
-          setTimeout(() => {
-            const chapterElement = document.querySelector(
-              `[data-chapter='${chapterNumber}']`
-            );
-            if (chapterElement) {
-              chapterElement.scrollIntoView({ behavior: 'smooth' });
-            }
-          }, 100);
-
-          // Speak the list of subtopics
-          const subtopicsList = currentSubtopics.map((topic, index) => `${index + 1}. ${topic}`).join(', ');
-          const feedback = `Topics in Chapter ${chapterNumber}: ${subtopicsList}`;
-          speak(feedback);
-
-          // Close sidebar on mobile
-          if (isMobile) {
-            setSidebarOpen(false);
-          }
-        } else {
-          speak(`No subtopics found for Chapter ${chapterNumber}`);
-        }
-      } else {
-        speak(`Chapter ${chapterNumber} not found for ${selectedSubject}`);
-      }
+    // 🔥 If a subject change is required, we MUST delay chapter/topic execution
+    if (action.needsSubjectSwitch) {
+        setPendingVoiceAction(action); // store entire action
+        return; // wait for subject update
     }
-  };
+
+    // --------------------------------------------------
+    // 🔥 0️⃣ CHAPTER X + TOPIC Y COMBO
+    // --------------------------------------------------
+    if (action.action === "openSubtopicWithNames" && action.data) {
+        const { chapterNumber, subtopicIndex } = action.data;
+
+        const chapters = allChapters[currentClass]?.[selectedSubject] || [];
+        const chapter = chapters.find(c => c.number === chapterNumber);
+
+        if (!chapter) {
+            speak(`Chapter ${chapterNumber} not found`);
+            return;
+        }
+
+        const chapterTitle = chapter.title;
+
+        const topicList =
+            subtopics[currentClass]?.[selectedSubject]?.[chapterNumber] || [];
+
+        const topicName = topicList[subtopicIndex];
+
+        if (!topicName) {
+            speak(`Topic ${subtopicIndex + 1} not found`);
+            return;
+        }
+
+        speak(`Opening Chapter ${chapterNumber}: ${chapterTitle}`);
+        speak(`Opening Topic ${subtopicIndex + 1}: ${topicName}`);
+
+        handleSubtopicClick(
+            chapterNumber,
+            subtopicIndex,
+            chapterTitle,
+            topicName
+        );
+
+        if (isMobile) setSidebarOpen(false);
+        return;
+    }
+
+    // -----------------------------------------
+    // 0️⃣ OPEN CLASS
+    // -----------------------------------------
+    if (action.action === "openClass" && action.data) {
+        const classNum = action.data;
+
+        navigate(`/learn/class${classNum}`);
+        setExpandedChapters({});
+        speak(`Opening class ${classNum}`);
+
+        if (isMobile) setSidebarOpen(false);
+        return;
+    }
+
+    // -----------------------------------------
+    // 1️⃣ OPEN SUBJECT (IMPORTANT CHANGE)
+    // -----------------------------------------
+    if (action.action === "openSubject" && action.data) {
+
+        const subjectName = action.data;
+        const available = Object.keys(allChapters[currentClass] || {});
+
+        if (available.includes(subjectName)) {
+
+            // 🔥 Prevent immediate chapter/topic execution
+            if (action.originalFullAction) {
+                setPendingVoiceAction(action.originalFullAction);
+            }
+
+            setSelectedSubject(subjectName);
+            setExpandedChapters({});
+            speak(`Opening ${subjectName}`);
+
+            return;
+        }
+
+        speak(`${subjectName} is not available in class ${currentClass}`);
+        return;
+    }
+
+    // -----------------------------------------
+    // 2️⃣ OPEN CHAPTER
+    // -----------------------------------------
+    if (action.action === "openChapter" && action.data) {
+        const chapterNumber = action.data;
+
+        const chapters = allChapters[currentClass]?.[selectedSubject] || [];
+
+        const exists = chapters.some((c) => c.number === chapterNumber);
+
+        if (exists) {
+            setExpandedChapters(prev => ({ ...prev, [chapterNumber]: true }));
+            speak(`Opening chapter ${chapterNumber}`);
+
+            setTimeout(() => {
+                const elem = document.querySelector(`[data-chapter='${chapterNumber}']`);
+                if (elem) elem.scrollIntoView({ behavior: "smooth" });
+            }, 150);
+
+            if (isMobile) setSidebarOpen(false);
+        } else {
+            speak(`Chapter ${chapterNumber} not found`);
+        }
+        return;
+    }
+
+    // -----------------------------------------
+    // 3️⃣ OPEN SUBTOPIC
+    // -----------------------------------------
+    if (action.action === "openSubtopic" && action.data) {
+
+        let { chapterNumber, subtopicIndex } = action.data;
+
+        const chapters = allChapters[currentClass]?.[selectedSubject] || [];
+
+        if (chapterNumber === null) {
+            const expanded = Object.keys(expandedChapters).filter(key => expandedChapters[key]);
+            if (expanded.length > 0)
+                chapterNumber = parseInt(expanded[0]);
+            else if (chapters.length > 0)
+                chapterNumber = chapters[0].number;
+        }
+
+        const exists = chapters.some(c => c.number === chapterNumber);
+        if (!exists) {
+            speak(`Chapter ${chapterNumber} not found`);
+            return;
+        }
+
+        const topics =
+            subtopics[currentClass]?.[selectedSubject]?.[chapterNumber] || [];
+
+        const name = topics[subtopicIndex];
+
+        if (name) {
+            const chapter = chapters.find(c => c.number === chapterNumber);
+
+            speak(`Opening topic ${subtopicIndex + 1}`);
+
+            handleSubtopicClick(
+                chapterNumber,
+                subtopicIndex,
+                chapter.title,
+                name
+            );
+        } else {
+            speak(`Topic ${subtopicIndex + 1} not found`);
+        }
+
+        if (isMobile) setSidebarOpen(false);
+        return;
+    }
+
+    // -----------------------------------------
+    // 4️⃣ LIST SUBTOPICS
+    // -----------------------------------------
+    if (action.action === "listSubtopics" && action.data) {
+
+        const { chapterNumber } = action.data;
+
+        const chapters =
+            allChapters[currentClass]?.[selectedSubject] || [];
+
+        const exists = chapters.some(c => c.number === chapterNumber);
+
+        if (!exists) {
+            speak(`Chapter ${chapterNumber} does not exist`);
+            return;
+        }
+
+        const topics =
+            subtopics[currentClass]?.[selectedSubject]?.[chapterNumber] || [];
+
+        if (topics.length === 0) {
+            speak(`No topics found for chapter ${chapterNumber}`);
+            return;
+        }
+
+        setExpandedChapters(prev => ({ ...prev, [chapterNumber]: true }));
+
+        setTimeout(() => {
+            const elem = document.querySelector(`[data-chapter='${chapterNumber}']`);
+            if (elem) elem.scrollIntoView({ behavior: "smooth" });
+        }, 150);
+
+        const list = topics.map((t, i) => `${i + 1}. ${t}`).join(", ");
+        speak(`Topics in chapter ${chapterNumber}: ${list}`);
+
+        if (isMobile) setSidebarOpen(false);
+        return;
+    }
+};
+
+
   const getCurrentClass = () => {
     if (location.pathname.includes('/learn/class10')) return '10';
     if (location.pathname.includes('/learn/class9')) return '9';
@@ -232,20 +290,37 @@ const Learn = () => {
     ) {
       setSelectedSubject(subjectFromUrl);
     }
-  }, [location.search, currentClass]);
-  useEffect(() => {
-    if (selectedSubject) {
-      generateTodayAgenda();
-    }
-  }, [selectedSubject, currentClass]);
-  useEffect(() => {
-    syncTaskStatusWithLearningProgress();
-  }, [learningStatus]);
-  useEffect(() => {
-    if (todayAgenda) {
-      generateDailyNotification(todayAgenda, userProgress);
-    }
-  }, [todayAgenda, userProgress]);
+      }, [location.search, currentClass]);
+      useEffect(() => {
+        if (selectedSubject) {
+          generateTodayAgenda();
+        }
+      }, [selectedSubject, currentClass]);
+      useEffect(() => {
+          syncTaskStatusWithLearningProgress();
+      }, [learningStatus]);
+
+      useEffect(() => {
+          if (todayAgenda) {
+              generateDailyNotification(todayAgenda, userProgress);
+          }
+      }, [todayAgenda, userProgress]);
+
+      // --------------------------------------------------
+      // ⭐ ADD THIS NEW useEffect HERE
+      // --------------------------------------------------
+      useEffect(() => {
+          if (pendingVoiceAction && selectedSubject) {
+              console.log("Running pending action after subject switch:", pendingVoiceAction);
+
+              handleVoiceAction({
+                  ...pendingVoiceAction,
+                  needsSubjectSwitch: false,
+              });
+
+              setPendingVoiceAction(null);
+          }
+      }, [selectedSubject]);
   const loadTaskStatus = () => {
     try {
       const today = new Date().toDateString();
@@ -3215,4 +3290,4 @@ const Learn = () => {
     </div>
   );
 };
-export default Learn;
+export default Learn; 
